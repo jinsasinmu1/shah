@@ -1,0 +1,180 @@
+<script>
+    // ... kode sebelumnya tetap sama ...
+
+    // Variabel untuk data chart
+    let chartData = [];
+    let currentPrice = 68423.50;
+    
+    // Inisialisasi
+    function init() {
+        if (currentUser) {
+            userBalance = currentUser.balance || 0;
+            positions = currentUser.positions || [];
+            updateUI();
+        }
+        
+        // Setup chart dengan data awal
+        setupChart();
+        
+        // Mulai update harga BTC dan chart
+        updateBtcPrice();
+        setInterval(updateBtcPrice, 3000); // Update setiap 3 detik
+        
+        // Setup timeframe buttons
+        timeframeButtons.forEach(btn => {
+            btn.addEventListener('click', () => {
+                timeframeButtons.forEach(b => b.classList.remove('active'));
+                btn.classList.add('active');
+                updateChart(btn.dataset.timeframe);
+            });
+        });
+    }
+    
+    // Setup chart dengan data real-time
+    function setupChart() {
+        const chartContainer = document.getElementById('tv-chart');
+        chartContainer.innerHTML = '';
+        
+        const chart = LightweightCharts.createChart(chartContainer, {
+            width: chartContainer.clientWidth,
+            height: chartContainer.clientHeight,
+            layout: {
+                backgroundColor: '#ffffff',
+                textColor: '#24292f',
+            },
+            grid: {
+                vertLines: {
+                    color: '#f6f6f6',
+                },
+                horzLines: {
+                    color: '#f6f6f6',
+                },
+            },
+            timeScale: {
+                timeVisible: true,
+                secondsVisible: false,
+                barSpacing: 12, // Mengurangi barSpacing untuk tampilan lebih rapat
+            },
+            crosshair: {
+                mode: LightweightCharts.CrosshairMode.Normal,
+            },
+        });
+        
+        const candleSeries = chart.addCandlestickSeries({
+            upColor: '#2da44e',
+            downColor: '#cf222e',
+            borderDownColor: '#cf222e',
+            borderUpColor: '#2da44e',
+            wickDownColor: '#cf222e',
+            wickUpColor: '#2da44e',
+        });
+        
+        // Generate initial data
+        chartData = generateInitialData();
+        candleSeries.setData(chartData);
+        
+        // Simpan chart dan series untuk update nanti
+        window.tradingChart = chart;
+        window.candleSeries = candleSeries;
+        
+        // Responsive chart
+        new ResizeObserver(entries => {
+            if (entries.length === 0 || entries[0].target !== chartContainer) return;
+            const newRect = entries[0].contentRect;
+            chart.applyOptions({ height: newRect.height, width: newRect.width });
+        }).observe(chartContainer);
+    }
+    
+    // Generate data awal untuk chart
+    function generateInitialData() {
+        const data = [];
+        const now = Date.now();
+        let value = 68000;
+        
+        for (let i = 100; i >= 0; i--) {
+            const time = (now - i * 60000) / 1000; // 1 menit interval dalam format timestamp
+            
+            const open = value;
+            const volatility = 50;
+            const change = (Math.random() - 0.5) * volatility;
+            value = value + change;
+            const high = Math.max(open, value) + Math.random() * 10;
+            const low = Math.min(open, value) - Math.random() * 10;
+            const close = value;
+    
+            data.push({
+                time: time,
+                open: open,
+                high: high,
+                low: low,
+                close: close,
+            });
+        }
+        
+        return data;
+    }
+    
+    // Update chart dengan data baru
+    function updateChartWithNewPrice(price) {
+        if (!window.candleSeries) return;
+        
+        // Ambil data terakhir
+        const lastData = chartData[chartData.length - 1];
+        const now = Date.now() / 1000; // Current time in seconds
+        
+        // Jika candle terakhir masih dalam periode 1 menit, update candle tersebut
+        if (now - lastData.time < 60) {
+            // Update candle yang ada
+            lastData.close = price;
+            lastData.high = Math.max(lastData.high, price);
+            lastData.low = Math.min(lastData.low, price);
+            
+            window.candleSeries.update(lastData);
+        } else {
+            // Buat candle baru
+            const newCandle = {
+                time: now,
+                open: lastData.close,
+                high: price,
+                low: price,
+                close: price
+            };
+            
+            chartData.push(newCandle);
+            
+            // Pertahankan hanya 100 data points terbaru
+            if (chartData.length > 100) {
+                chartData.shift();
+            }
+            
+            window.candleSeries.update(newCandle);
+        }
+    }
+    
+    // Update harga BTC dari API (simulasi yang lebih realistis)
+    async function updateBtcPrice() {
+        try {
+            // Simulasi perubahan harga yang lebih realistis
+            const change = (Math.random() - 0.5) * 200;
+            currentPrice += change;
+            const priceChangePercent = (change / currentPrice) * 100;
+            
+            // Update tampilan
+            btcPriceElement.textContent = `$${currentPrice.toFixed(2)}`;
+            
+            // Update persentase perubahan
+            priceChangeElement.textContent = `${priceChangePercent >= 0 ? '+' : ''}${priceChangePercent.toFixed(2)}% (24j)`;
+            priceChangeElement.className = `price-change ${priceChangePercent >= 0 ? 'positive' : 'negative'}`;
+            
+            // Update chart dengan harga baru
+            updateChartWithNewPrice(currentPrice);
+            
+            // Update nilai posisi
+            updatePositionsValue();
+        } catch (error) {
+            console.error('Error updating BTC price:', error);
+        }
+    }
+    
+    // ... kode lainnya tetap sama ...
+</script>
